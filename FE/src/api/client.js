@@ -16,9 +16,6 @@ function resolveApiBase() {
     const fromEnv = import.meta.env.VITE_API_BASE;
     if (fromEnv) return fromEnv.replace(/\/+$/, '');
 
-    // Unified deploy: frontend and API share a domain, use relative paths.
-    if (window.location.hostname.includes('modus-ygx3')) return '';
-
     return DEFAULT_API_BASE;
 }
 

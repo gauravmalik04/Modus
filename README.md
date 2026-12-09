@@ -2,10 +2,10 @@
 
 > **Mood-based, transition-aware music player** — *"Sequence Your Soul"*
 
-🚀 **Live Demo / Deployment:** [https://modus-pearl.vercel.app/](https://modus-frontend-react.vercel.app/)
-**Backend Deployment:** : https://modus-ygx3.vercel.app/
+🚀 **Live Demo / Deployment (FE):** [https://modus-frontend-react.vercel.app/](https://modus-frontend-react.vercel.app/)
+**Backend Deployment (CE2 API):** [https://modus-ygx3.vercel.app/](https://modus-ygx3.vercel.app/)
 
-Modus is a browser-based music application that generates **mood-aware, harmonically-smooth playlists** from a curated song library. Instead of random shuffle, Modus scores every song against six emotional presets and sequences them using the **Camelot Wheel**, BPM proximity, and timbre matching to create seamless listening journeys.
+Modus is a full-stack music application that generates **mood-aware, harmonically-smooth playlists** from a curated song library. Instead of random shuffle, Modus scores every song against six emotional presets and sequences them using the **Camelot Wheel**, BPM proximity, and timbre matching to create seamless listening journeys.
 
 ---
 
@@ -16,7 +16,7 @@ Modus is a browser-based music application that generates **mood-aware, harmonic
 3. [The Data Pipeline (Back-End)](#3-the-data-pipeline-back-end)
 4. [The Mood & Scoring System](#4-the-mood--scoring-system)
 5. [The Sequencing Algorithm](#5-the-sequencing-algorithm)
-6. [The Front-End Pages](#6-the-front-end-pages)
+6. [The Front-End Pages (FE)](#6-the-front-end-pages-fe)
 7. [Auth System](#7-auth-system)
 8. [Persistent Storage](#8-persistent-storage)
 9. [Tech Stack](#9-tech-stack)
@@ -26,94 +26,116 @@ Modus is a browser-based music application that generates **mood-aware, harmonic
 
 ## 1. How It Works — Big Picture
 
-Modus is split into two distinct phases:
+Modus is organized into a curated audio pipeline and a live full-stack web application:
 
-### Phase 1 — Offline Pipeline (run once by a developer)
-
-```
-SONGS array  →  FreqBlog API  →  Song objects  →  music_features.json
-```
-
-A one-off extraction (originally `feature_extraction.js`, since removed from the repo) fetched audio features (BPM, key, valence, energy, etc.) for every song from the **FreqBlog API** using the classes in `CE2/pipeline/`. Each track is wrapped into a `Song` object that pre-computes six mood scores. The enriched data is stored in `CE2/data/music_features.json`, which the backend seeds into MongoDB.
-
-### Phase 2 — Live App (React front end + Express API)
+### Phase 1 — Audio Feature Pipeline & Seed Catalog
 
 ```
-Login  →  Library  →  Playlist View  →  Sequencer  →  Player
+Track Metadata  →  FreqBlog API  →  Song objects  →  CE2/data/music_features.json  →  MongoDB
 ```
 
-The React app loads the user's playlists and songs from the REST API. The user picks a mood preset, the sequencer (server-side, with a client-side fallback) filters and orders songs using the greedy nearest-neighbour algorithm, and the result plays in the built-in player with transport controls, queue management, shuffle, and repeat.
+Audio features (BPM, key, valence, energy, danceability, acousticness, loudness, timbre, genre) are fetched via `CE2/pipeline/FreqBlogClient.js`, wrapped into `Song` objects (`CE2/pipeline/Song.js`) that compute six preset scores, and stored in `CE2/data/music_features.json`. The backend (`CE2/services/seed.service.js`) automatically seeds these 20 tracks into MongoDB when needed.
+
+### Phase 2 — Live App (React SPA + Express REST API)
+
+```
+Landing (/)  →  Login (/login)  →  Library (/library)  →  Playlist View (/playlists/:id)  →  Sequencer (/sequencer)  →  Player (/player)
+```
+
+The React frontend (`FE/`) authenticates against the Express + MongoDB API (`CE2/`), loads the user's playlists (auto-creating and populating a default **"Dummy Playlist"** with the 20 catalog songs), runs mood-based harmonic sequencing via `POST /api/playlists/:id/resequence` (with a local `PlaylistSequencer` fallback), exports sequences as new playlists, and plays them through a persistent player and mini-player queue.
 
 ---
 
 ## 2. Project Structure
 
-The repository is split into three projects:
+The repository is organized into three sub-projects plus root orchestration/deployment files:
 
 | Folder | Contents |
-|--------|----------|
-| `CE1/` | First continuous evaluation: vanilla HTML/CSS/JavaScript frontend (talks to the CE2 API for data storage). Run with `node CE1/serve.cjs` (port 5500). |
-| `CE2/` | Backend project: Express + MongoDB API in MVC structure (`routes/`, `controllers/`, `services/`, `models/`, `middleware/`), seed data in `CE2/data/`. |
-| `FE/`  | React (Vite) conversion of the CE1 frontend. |
+|---|---|
+| `FE/` | Primary React (Vite) single-page application (`React 18`, `React Router 7`, `Tailwind CSS 3`). |
+| `CE2/` | Express 5 + MongoDB (Mongoose 9) REST API in MVC architecture, plus audio pipeline & seed data. |
+| `CE1/` | Original vanilla HTML/CSS/JavaScript frontend (talks to the `CE2` API; served locally with `node CE1/serve.cjs`). |
 
-```
-modus/
-│
-├── FE/                         # React single-page app (Vite, JavaScript only)
-│   ├── index.html              # Vite entry (mounts #root)
-│   ├── public/static/          # Brand assets served at /static/*
-│   ├── vite.config.js, postcss.config.js, tailwind.config.js, eslint.config.js
+```text
+Modus/
+├── FE/                                 # React SPA (Vite, JavaScript)
+│   ├── index.html                      # SPA HTML entry (#root)
+│   ├── .env.example                    # Optional VITE_API_BASE override template
+│   ├── vite.config.js                  # Vite + Vitest config (dev port 5500)
+│   ├── tailwind.config.js              # Tailwind theme mapped to CSS variables
+│   ├── postcss.config.js               # PostCSS + Autoprefixer
+│   ├── eslint.config.js                # ESLint flat config
+│   ├── vercel.json                     # Standalone FE SPA rewrite fallback
+│   ├── package.json                    # FE scripts: dev, build, preview, lint, test
+│   ├── public/static/logo.png          # Static icon served at /static/logo.png
 │   └── src/
-│       ├── main.jsx, App.jsx, routes.jsx   # Router + providers
-│       ├── api/                # client.js (fetch wrapper, JWT, 401 handling), endpoints.js
-│       ├── context/            # AuthContext, PlayerContext
-│       ├── hooks/              # usePlaylists, usePlaylist, useDocumentTitle
-│       ├── lib/                # validation, moods, format, cover, playerReducer,
-│       │                       # defaultPlaylist, sequencer/ (client-side fallback)
-│       ├── components/         # layout/ (navbar, footer, route guards), ui/ (shared design-system components),
-│       │                       # player/ (mini player)
-│       ├── features/           # landing, auth, library, playlist, player, sequencer
-│       ├── pages/              # One component per route
-│       └── styles/             # theme.css (design tokens), base.css, tailwind.css
+│       ├── main.jsx                    # Mounts StrictMode + RouterProvider
+│       ├── App.jsx                     # AuthProvider + keyed PlayerProvider + MiniPlayer
+│       ├── routes.jsx                  # Route tree + legacy *.html redirects
+│       ├── api/                        # client.js (JWT fetch wrapper), endpoints.js
+│       ├── assets/hero_image.png       # Default playlist/hero artwork
+│       ├── components/
+│       │   ├── layout/                 # AppLayout, AppNavbar, PublicNavbar, AppFooter, Brand, GuestRoute, ProtectedRoute
+│       │   ├── player/                 # MiniPlayer (persistent docked player)
+│       │   └── ui/                     # Button, Card, Chip, ConfirmDialog, CoverImage, EmptyState, Field, Icon, IconButton, Kicker, Menu, Modal, ProgressBar, ScoreBadge, SegmentedNav, Select, Slider, Spinner, StatusBar, ui.test.jsx
+│       ├── context/                    # AuthContext.jsx, PlayerContext.jsx
+│       ├── features/                   # landing/, auth/ (+ auth.test.jsx), library/, playlist/, sequencer/ (+ sequencer.test.jsx), player/
+│       ├── hooks/                      # usePlaylists.js, usePlaylist.js, useDocumentTitle.js
+│       ├── lib/                        # cover, cx, defaultPlaylist, format, library, moods, navigation, playerReducer, playlistMeta, slider, songDetails, validation, volume, sequencer/
+│       ├── pages/                      # LandingPage, AuthPage, LibraryPage, PlaylistViewPage, SequencerPage, PlayerPage, NotFoundPage, ThemePreview
+│       └── styles/                     # theme.css ("Wine & Sand"), base.css, tailwind.css
 │
-├── CE2/                        # Express.js REST API (MVC Architecture)
-│   ├── config/                 # db.js (MongoDB Atlas + dev fallback), env.js
-│   ├── models/                 # Mongoose schemas: User, Song, Playlist
-│   ├── controllers/            # HTTP handlers: auth, song, playlist, admin
-│   ├── services/               # Business logic: auth, song, playlist
-│   ├── middleware/             # auth (JWT protect), error, validate (express-validator)
-│   ├── pipeline/               # PlaylistSequencer.js, thresholds.js, FreqBlogClient.js
-│   ├── routes/                 # Express router mounts (/api/auth, /api/songs, etc.)
-│   ├── server.js               # Express entry point (cors, helmet, rate-limit, morgan)
-│   ├── data/music_features.json # 20 curated tracks with full audio profiles (seed data)
-│   └── package.json            # Backend scripts: start, dev, test, seed
+├── CE2/                                # Express.js REST API (MVC + MongoDB Atlas)
+│   ├── api/index.js                    # Vercel serverless entry point exporting Express app
+│   ├── config/                         # db.js (cached Mongoose connection), env.js
+│   ├── controllers/                    # auth, song, playlist, admin controllers
+│   ├── data/music_features.json        # 20 curated demo tracks with full audio profiles
+│   ├── middleware/                     # auth.middleware.js, error.middleware.js, validate.middleware.js
+│   ├── models/                         # User.js, Song.js, Playlist.js
+│   ├── pipeline/                       # FreqBlogClient.js, Song.js, SongStore.js, PlaylistSequencer.js, thresholds.js
+│   ├── routes/                         # auth, song, playlist, admin route tables
+│   ├── services/                       # auth, song, playlist, seed services
+│   ├── utils/                          # ApiError.js, asyncHandler.js
+│   ├── server.js                       # Express app (helmet, cors, morgan, rate-limit, routes)
+│   ├── vercel.json                     # Standalone CE2 Vercel routing
+│   ├── README.md                       # Backend API reference
+│   └── package.json                    # Backend scripts: start, dev, test, seed
 │
-├── CE1/                        # Vanilla HTML/CSS/JS frontend (original CE1 project)
+├── CE1/                                # Vanilla HTML/CSS/JS frontend
+│   ├── index.html, landing.html, login.html, library.html, playlist_view.html, resequence.html, player.html
+│   ├── css/                            # landing.css, library.css, login.css, resequence.css
+│   ├── js/                             # api.js, auth.js, validation.js, pages/*, utils/playerLauncher.js
+│   ├── pipeline/                       # Client-side PlaylistSequencer.js, thresholds.js
+│   ├── static/                         # hero_image.png, logo.png
+│   ├── serve.cjs                       # Zero-dependency local dev server (port 5500)
+│   └── vercel.json                     # Standalone CE1 Vercel config
 │
-├── .env.example                # Environment variables template
-├── vercel.json                 # Vercel: builds FE/, serves FE/dist, routes /api/* to CE2/api
-└── package.json                # Root helper scripts only (delegate to CE2 / FE / CE1)
+├── LICENSE
+├── OVERVIEW.md                         # Complete technical overview & architecture reference
+├── README.md                           # Project overview & quickstart
+├── package.json                        # Root scripts delegating to CE2, FE, and CE1
+└── vercel.json                         # Unified Vercel config: builds FE/dist & routes /api/* -> CE2/api/index.js
 ```
 
 ---
 
 ## 3. The Data Pipeline (Back-End)
 
-> **Already done** — `CE2/data/music_features.json` ships with 20 enriched tracks, so you never need to re-run this for everyday use. The pipeline classes live in `CE2/pipeline/`.
+> **Already seeded** — `CE2/data/music_features.json` ships with 20 enriched tracks, and `CE2/services/seed.service.js` automatically seeds MongoDB when the catalog is empty or when `GET /api/playlists` initializes a user's Dummy Playlist.
 
-### Step-by-step
+### How Extraction & Caching Work
 
 | Step | What happens |
 |---|---|
-| 1 | A list of `{ artist, title }` objects is prepared (formerly the `SONGS` array in `feature_extraction.js`) |
-| 2 | A script calls `FreqBlogClient` with `FREQBLOG_API_KEY` set in `.env` |
-| 3 | `FreqBlogClient.bulkGetFeatures()` chunks songs into batches of ≤ 50 and POSTs to the FreqBlog `/bulk` endpoint |
-| 4 | The client retries on HTTP 429 using the `Retry-After` header and re-queues any tracks still in `"processing"` state |
-| 5 | Raw API fields are normalized via `_mapToSchema()` — key strings like `"C#-Major"` are split into `keyName` + `modeName` |
-| 6 | Each result becomes `new Song(result)`: metadata + audio features + six preset scores computed in the constructor |
-| 7 | `SongStore.add()` upserts by song ID, and `SongStore.save()` atomically writes `CE2/data/music_features.json` |
+| 1 | Tracks (`{ artist, title, isrc? }`) are sent to `POST /api/songs/search`, `POST /api/songs/bulk`, or `POST /api/admin/extract` |
+| 2 | MongoDB (`Song` model) is checked first by ISRC or case-insensitive `(name + artist)` |
+| 3 | On cache miss, `CE2/pipeline/FreqBlogClient.js` chunks tracks into batches of ≤ 50 and POSTs to FreqBlog `/bulk` with `FREQBLOG_API_KEY` |
+| 4 | The client retries HTTP 429 responses using `Retry-After` and re-queues tracks still in `"processing"` state |
+| 5 | Raw API fields are normalized via `_mapToSchema()` — key strings like `"C#-Major"` split into `keyName` + `modeName` |
+| 6 | Each track becomes `new Song(result)` (`CE2/pipeline/Song.js`): metadata + audio features + 6 computed preset scores |
+| 7 | Results are persisted to MongoDB (`Song.upsert` / `Song.findOrCreate`) and can be written to JSON via `CE2/pipeline/SongStore.js` |
 
-### Currently loaded songs (20 tracks)
+### Pre-loaded Demo Catalog (20 tracks in `CE2/data/music_features.json`)
 
 | Artist | Title |
 |---|---|
@@ -146,7 +168,7 @@ Every song carries a `presets` object with six scores between `0.0` and `1.0`.
 
 ### How scores are computed
 
-Raw audio features arrive from FreqBlog (valence, energy, BPM, danceability, acousticness, instrumentalness, loudness, timbre, genre). Some features are derived:
+Raw audio features arrive from FreqBlog (valence, energy, BPM, danceability, acousticness, instrumentalness, loudness, timbre, genre). Derived features:
 
 | Derived feature | Formula |
 |---|---|
@@ -159,147 +181,150 @@ Raw audio features arrive from FreqBlog (valence, energy, BPM, danceability, aco
 
 | Preset | Weighted formula |
 |---|---|
-| **Romantic** | happiness×0.30 + acousticness×0.25 + vocalness×0.20 + (1−aggression)×0.15 + (1−electronicness)×0.10 |
-| **Energetic** | energy×0.35 + danceability×0.25 + electronicness×0.20 + aggression×0.10 + bpmScore(120–180)×0.10 |
-| **Thrill** | aggression×0.35 + energy×0.30 + (1−happiness)×0.20 + electronicness×0.15 |
-| **Chill** | (1−energy)×0.30 + acousticness×0.25 + (1−aggression)×0.20 + (1−danceability)×0.15 + bpmSlowScore×0.10 |
-| **Feel Good** | happiness×0.35 + party×0.25 + danceability×0.25 + energy×0.15 |
-| **Melancholic** | sadness×0.35 + acousticness×0.20 + vocalness×0.20 + (1−energy)×0.15 + (1−party)×0.10 |
+| **Romantic** | `happiness×0.30 + acousticness×0.25 + vocalness×0.20 + (1−aggression)×0.15 + (1−electronicness)×0.10` |
+| **Energetic** | `energy×0.35 + danceability×0.25 + electronicness×0.20 + aggression×0.10 + bpmScore(120–180)×0.10` |
+| **Thrill** | `aggression×0.35 + energy×0.30 + (1−happiness)×0.20 + electronicness×0.15` |
+| **Chill** | `(1−energy)×0.30 + acousticness×0.25 + (1−aggression)×0.20 + (1−danceability)×0.15 + bpmSlowScore×0.10` |
+| **Feel Good** | `happiness×0.35 + party×0.25 + danceability×0.25 + energy×0.15` |
+| **Melancholic** | `sadness×0.35 + acousticness×0.20 + vocalness×0.20 + (1−energy)×0.15 + (1−party)×0.10` |
 
-If a feature is `null` (missing from the API), `_score()` redistributes its weight proportionally to the remaining features — so partial data still produces a valid score.
+If any feature is `null`, `_score()` redistributes its weight proportionally across the remaining features.
 
-### Minimum quality thresholds
+### Minimum quality thresholds (`thresholds.js`)
 
-A song only appears in a preset's playlist if its score exceeds the threshold:
+A song qualifies for a preset playlist when its score meets or exceeds:
 
 | Preset | Min Score |
 |---|---|
-| Romantic | 0.57 |
-| Energetic | 0.58 |
-| Thrill | 0.55 |
-| Chill | 0.57 |
-| Feel Good | 0.60 |
-| Melancholic | 0.55 |
+| Romantic | `0.57` |
+| Energetic | `0.58` |
+| Thrill | `0.55` |
+| Chill | `0.57` |
+| Feel Good | `0.60` |
+| Melancholic | `0.55` |
+
+*(If zero songs in a playlist meet the strict threshold on `POST /api/playlists/:id/resequence`, the backend falls back to sequencing all tracks in that playlist.)*
 
 ---
 
 ## 5. The Sequencing Algorithm
 
-`PlaylistSequencer` uses a **greedy nearest-neighbour** approach to order filtered songs for the smoothest listening experience:
+`PlaylistSequencer` (`CE2/pipeline/PlaylistSequencer.js` and `FE/src/lib/sequencer/PlaylistSequencer.js`) uses a **greedy nearest-neighbour** strategy:
 
-1. **Seed** — Sort eligible songs by preset score descending. The top scorer becomes track 1.
-2. **Greedy step** — Score every remaining song against the current track using `_transitionScore()`. Pick the best.
-3. **Repeat** until all songs are placed.
+1. **Seed** — Sort eligible songs by preset score descending; pick the top scorer as track 1.
+2. **Greedy step** — Score every remaining candidate against the current track with `_transitionScore()`; pick the highest scorer.
+3. **Repeat** until all qualifying songs are placed.
 
 ### Transition score formula
 
-```
-transitionScore = keyCompat   × 0.40
-               + bpmCompat    × 0.35
-               + timbreCompat × 0.15
-               + presetScore  × 0.10
+```text
+transitionScore = keyCompat    × 0.40
+                + bpmCompat    × 0.35
+                + timbreCompat × 0.15
+                + presetScore  × 0.10
 ```
 
 ### Key compatibility (Camelot Wheel)
 
 | Condition | Score |
 |---|---|
-| Same key & mode | 1.00 |
-| Same number, different mode (relative major/minor) | 0.85 |
-| Adjacent on wheel, same mode | 0.80 |
-| Adjacent on wheel, different mode | 0.60 |
-| Distance 2, same mode | 0.55 |
-| Distance 2, different mode | 0.40 |
-| Distance ≥ 3 | 0.20 |
-| Unknown key | 0.65 |
+| Same key & mode | `1.00` |
+| Same number, different mode (relative major/minor) | `0.85` |
+| Adjacent on wheel (distance 1), same mode | `0.80` |
+| Adjacent on wheel (distance 1), different mode | `0.60` |
+| Distance 2, same mode | `0.55` |
+| Distance 2, different mode | `0.40` |
+| Distance ≥ 3 | `0.20` |
+| Unknown key | `0.65` |
 
-**BPM compatibility:** `1 − min(1, |bpmA − bpmB| / 60)` — songs within 60 BPM of each other score > 0.
-
-**Timbre compatibility:** same timbre label (`"bright"` / `"dark"`) = 1.0, different = 0.35, unknown = 0.70.
+- **BPM compatibility:** `1 − min(1, |bpmA − bpmB| / 60)` (`0.70` if either BPM is missing).
+- **Timbre compatibility:** same (`"bright"` / `"dark"`) = `1.0`, different = `0.35`, unknown = `0.70`.
 
 ---
 
-## 6. The Front-End Pages
+## 6. The Front-End Pages (`FE`)
 
-The front end is a React single-page app (Vite, React Router, JavaScript only). Every page is styled with Tailwind CSS on top of one set of design tokens, so they share the same "Obsidian / emerald" dark theme (see [Design system](#design-system)). Shared building blocks live in `src/components/ui/` (Button, Card, Field, Chip, Slider, Modal, ...).
+`FE/` is a React 18 single-page app built with Vite and React Router 7. Every view shares the **"Wine & Sand"** light design system defined in `FE/src/styles/theme.css` and consumed via Tailwind CSS utilities and shared components in `FE/src/components/ui/`.
 
 ### Routes and navigation flow
 
-```
-/  (landing)
-    └── "Get Started" ──────────── /login  (or /signup, /forgot)
-                                        │
-                                  Login / Signup
-                                        │
-                                   /library  ← signed-in only
-                                        │
-                               Click playlist card
-                                        │
-                               /playlists/:id
-                                 │           │
-                          "Play" button  "Re-Sequence"
-                                 │           │
-                             /player      /sequencer?id=:id
-                                                │
-                                      "Export to Library"
-                                                │
-                                         /playlists/:newId
+```text
+/  (LandingPage)
+    └── "Get Started" / "Launch App" ──▶ /login  (or /signup, /forgot via GuestRoute)
+                                              │
+                                        Login / Signup
+                                              │
+                                              ▼
+                                          /library  (ProtectedRoute -> AppLayout)
+                                              │
+                                     Click playlist card
+                                              │
+                                              ▼
+                                       /playlists/:id  (ProtectedRoute -> AppLayout)
+                                        │           │
+                                 "Play Playlist"  "Re-Sequence"
+                                        │           │
+                                        ▼           ▼
+                                    /player     /sequencer?id=:id  (ProtectedRoute)
+                                                        │
+                                                 "Save to Library"
+                                                        │
+                                                        ▼
+                                                /playlists/:newId
 ```
 
-| Page | Route | Auth | Description |
+| Page | Route | Access | Description |
 |---|---|---|---|
-| Landing | `/` | No | Public home with interactive mood preset demo |
-| Login / Signup / Recover | `/login`, `/signup`, `/forgot` | Guests only | Signed-in users are redirected to the library (or the page they were sent from) |
-| Library | `/library` | **Yes** | The user's playlists as cards or a list, with search and sorting by recent or mood score |
-| Playlist View | `/playlists/:id` | **Yes** | Artwork, tags, track list, play / re-sequence / delete |
-| Sequencer | `/sequencer` (`?id=`) | **Yes** | Three-panel sequence engine: source songs, algorithm selector, preview, export |
-| Player | `/player` | **Yes** | Now-playing panel with seek, shuffle, repeat and volume; a track-details card (metadata, sound profile, mood scores); the queue |
-| Not found | `*` | No | 404 page |
+| `LandingPage` | `/` | Public | Marketing home with interactive 4-preset `MoodSequencerDemo` (`Focus`, `Hype`, `Mellow`, `Chill`) |
+| `AuthPage` | `/login`, `/signup`, `/forgot` | Guests only (`GuestRoute`) | Login, registration (with password strength meter), and recovery; redirects signed-in users to `/library` (or prior route) |
+| `LibraryPage` | `/library` | Protected (`AppLayout`) | Grid/list toggleable playlists with search, sorting (`Latest Flows`, `Mellow Spectrum`), stats bar, delete confirmation, and auto-created Dummy Playlist |
+| `PlaylistViewPage` | `/playlists/:id` | Protected (`AppLayout`) | Playlist artwork, mood tags, metadata (duration, tracks, engine), clickable `TrackTable`, and Play / Re-Sequence / Delete actions |
+| `SequencerPage` | `/sequencer` (`?id=`) | Protected | Three-panel workspace (`SourcePanel`, `EnginePanel`, `PreviewPanel`) + `ExportModal` to save sequences as new playlists |
+| `PlayerPage` | `/player` | Protected | `NowPlayingPanel` (mood hue gradient wash, seek slider, play/pause, skip, shuffle, repeat, volume), `TrackDetails` (BPM/key/loudness, feature bars, mood scores), and sticky `QueuePanel` |
+| `ThemePreview` | `/__theme` | Dev only | Live style guide of palette tokens and shared UI components |
+| `NotFoundPage` | `*` | Public | 404 screen linking back to `/library` or `/` |
 
-The old `*.html` URLs (`/landing.html`, `/library.html`, ...) redirect to the new routes.
+Legacy multi-page URLs (`/index.html`, `/landing.html`, `/login.html`, `/library.html`, `/resequence.html`, `/player.html`) automatically redirect to their React routes.
 
-### How the pieces fit
+### Architecture highlights
 
-- `routes.jsx` nests the routes under `App` (providers), then `GuestRoute` / `ProtectedRoute`. `AppLayout` (navbar + footer) wraps the library and playlist pages. The sequencer and player draw their own chrome.
-- **AuthContext** holds the user and JWT, exposes `login`, `signup`, `recoverPassword`, `logout`, and signs the user out if any API call returns 401.
-- **PlayerContext** holds the queue and transport state through a pure reducer (`lib/playerReducer.js`, unit tested). The playback clock is simulated by an interval in the provider (so playback continues while browsing); there is no audio element. A mini player docked bottom-right shows on every page except `/player`.
-- **usePlaylists / usePlaylist** load data from the API. A default "Dummy Playlist" holding the song catalog is created on demand (`lib/defaultPlaylist.js`).
-- The sequencer calls `POST /api/playlists/:id/resequence` and falls back to the local `PlaylistSequencer` in `lib/sequencer/` if the call fails.
+- **Global providers (`FE/src/App.jsx`)**: `AuthProvider` wraps `PlayerProvider` (keyed on `String(isAuthenticated)` so signing out discards the queue) and renders `<MiniPlayer />` docked bottom-right on every page except `/player`.
+- **Simulated playback (`FE/src/context/PlayerContext.jsx`)**: Uses `useReducer(playerReducer, ...)` and a 1-second `setInterval` ticker so playback continues seamlessly as you browse between pages.
+- **Data hooks (`FE/src/hooks/`)**: `usePlaylists` and `usePlaylist` load playlists from `CE2` and automatically ensure/populate the default `"Dummy Playlist"` (`FE/src/lib/defaultPlaylist.js`).
+- **Sequencer fallback**: `SequencerPage` calls `POST /api/playlists/:id/resequence` and falls back to the client-side `FE/src/lib/sequencer/PlaylistSequencer.js` if the API call fails.
 
-### Design system
+### Design system ("Wine & Sand")
 
-The theme comes from `final_design/` (`DESIGN.md`, `code.html`, `screen.png`): near-black green-tinted surfaces, an emerald accent, Geist and Geist Mono, 1px borders instead of shadows, and a 2px focus ring.
-
-- **Tokens:** every colour lives in `FE/src/styles/theme.css` as an RGB triplet (`--c-primary: 16 185 129`). `tailwind.config.js` reads them, so utilities support opacity (`bg-primary/60`). Changing the palette, for example to the violet in `DESIGN.md`, means editing that one file. A unit test checks that text colours meet WCAG AA contrast.
-- **Mood colours:** the six mood hues are data colours defined in `src/lib/moods.js` and drawn as tints (chips, score bars). Tests check that each is readable and distinguishable from the others.
-- **Components:** use the shared ones in `src/components/ui/` rather than raw classes. In development, open `/__theme` for a live style guide of every token and component.
-- **Rules:** dark only, borders over shadows, accent colour for function not decoration, and red only for errors and destructive actions.
+- **Palette (`FE/src/styles/theme.css`)**: Light sand paper surfaces (`#f4ead8` background, `#faf4e9` cards, `#f6eddd` bars), wine-tinted near-black text (`#2b1218`), deep wine-red primary accent (`#721c2e`), 1px `outline-variant` borders (`#d9c9ae`), and 2px keyboard focus rings.
+- **Typography**: Self-hosted `Fraunces Variable` for display headings, `Inter Variable` for body text, `Geist Mono` for metadata/labels, and `Material Symbols Outlined` for icons.
+- **Mood Hues (`FE/src/lib/moods.js`)**: Six distinct high-contrast hues for chips, progress bars, mood scores, and the player's background wash.
 
 ---
 
 ## 7. Auth System
 
-Auth is handled by the Express backend (`/api/auth/*`): passwords are hashed with bcrypt and the server returns a JWT.
+Authentication is handled by `CE2` (`/api/auth/*`): passwords are hashed with `bcryptjs` (12 salt rounds) and authenticated via signed JWTs.
 
 | Flow | Steps |
 |---|---|
-| **Signup** | Client validation (`lib/validation.js`) → `POST /api/auth/signup` → redirect to `/login` with the email prefilled |
-| **Login** | Client validation → `POST /api/auth/login` → token and user stored → redirect to the library |
-| **Forgot Password** | Client validation → `POST /api/auth/forgot-password` → confirmation message |
-| **Sign out** | Clears the stored token, user, player queue and cached session keys |
+| **Signup** | Client validation (`FE/src/lib/validation.js`) → `POST /api/auth/signup` → redirect to `/login` with email prefilled |
+| **Login** | Client validation → `POST /api/auth/login` → JWT & user saved to storage → `GuestRoute` redirects to `/library` |
+| **Forgot Password** | Client validation → `POST /api/auth/forgot-password` → confirmation notice |
+| **Sign out / 401** | Clears `modus_token`, `modus_user`, and session queue keys; syncs across browser tabs via `window` `storage` listener |
 
-Server-side validation errors come back as `details` and are shown next to the matching form field. Every request carries `Authorization: Bearer <token>`; a 401 clears the session and sends the user to `/login`.
+Protected API requests attach `Authorization: Bearer <token>`. Any non-credential `401` response clears local credentials and invokes the unauthorized handler in `AuthContext` to redirect cleanly to `/login`.
 
 ---
 
 ## 8. Persistent Storage
 
-| Store | Key | Contents | Lifetime |
+| Store | Key / Collection | Contents | Lifetime |
 |---|---|---|---|
-| MongoDB | users, songs, playlists | Accounts, the song catalog and each user's playlists | Permanent |
-| `localStorage` | `modus_token`, `modus_user` | JWT and the signed-in user | Until sign-out |
-| `sessionStorage` | `modus_user` | Copy of the signed-in user | Tab lifetime |
-| `sessionStorage` | `modus_player_queue` | `{ songs, currentIndex, shuffle, repeat, volume, playlist }`, so a refresh on `/player` keeps the queue | Tab lifetime |
+| MongoDB (`CE2`) | `users`, `songs`, `playlists` | Accounts, global song catalog, user playlists & cached stats | Permanent |
+| `localStorage` | `modus_token`, `modus_user` | JWT and signed-in user JSON | Until sign-out |
+| `localStorage` | `modus_library_view` | Grid vs. list preference on `/library` | Persistent |
+| `sessionStorage` | `modus_user` | Mirror of signed-in user JSON | Tab lifetime |
+| `sessionStorage` | `modus_player_queue` | `{ playlist, songs, currentIndex, shuffle, repeat, volume }` | Tab lifetime |
 
 ---
 
@@ -307,15 +332,15 @@ Server-side validation errors come back as `details` and are shown next to the m
 
 | Category | Technology | Purpose |
 |---|---|---|
-| Front-end | React 18, React Router 7, Vite | Single-page app (JavaScript only, no TypeScript) |
-| Styling | Tailwind CSS 3 + CSS-variable design tokens | "Obsidian / emerald" dark theme |
-| Front-end tests | Vitest, ESLint | Unit tests for pure logic, linting |
-| Back-end | Node.js, Express 5, Mongoose | REST API and data pipeline |
-| Database | MongoDB (Atlas or local) | Users, songs, playlists |
-| Auth | bcryptjs, jsonwebtoken | Password hashing, JWT |
-| Config | `dotenv` | Loads `FREQBLOG_API_KEY`, `MONGODB_URI`, etc. from `.env` |
-| Fonts / icons | Google Fonts (Space Grotesk, Inter), Material Symbols | Typography and icons |
-| Hosting | Vercel | Static front end plus a serverless API function |
+| **Front-End (FE)** | React 18, React Router 7, Vite 8, GSAP 3 | Single-page application & build tooling |
+| **Styling** | Tailwind CSS 3 + CSS variable tokens | "Wine & Sand" light design system |
+| **FE Testing & Lint** | Vitest 5, ESLint 9 | Component/logic unit tests & linting |
+| **Back-End (CE2)** | Node.js (≥ 18), Express 5, Mongoose 9 | MVC REST API & serverless handler |
+| **Database** | MongoDB (Atlas / local) | Persistent storage for users, songs, playlists |
+| **Security & Auth** | `bcryptjs`, `jsonwebtoken`, `helmet`, `cors`, `express-rate-limit`, `express-validator` | Auth, validation, rate limiting, HTTP security |
+| **Fonts / Icons** | Fraunces Variable, Inter Variable, Geist Mono, Material Symbols Outlined | Typography & UI icons |
+| **Legacy FE (CE1)** | Vanilla HTML/CSS/ES Modules + `serve.cjs` | Original multi-page implementation |
+| **Hosting** | Vercel | Static `FE/dist` + serverless `CE2/api/index.js` |
 
 ---
 
@@ -326,77 +351,73 @@ Server-side validation errors come back as `details` and are shown next to the m
 - Node.js ≥ 18
 - MongoDB Atlas cluster or local MongoDB (`mongodb://127.0.0.1:27017`)
 
-### 1 — Backend Setup (CE2)
+### 1 — Install Dependencies
+
+From the repository root:
 
 ```bash
-# Navigate to the backend
-cd CE2
-
-# Install dependencies
-npm install
-
-# Configure environment (CE2/.env or the repo-root .env are both read)
-cp ../.env.example ../.env
-
-# Seed MongoDB with catalog tracks
-npm run seed
-
-# Run the automated verification suite
-npm test
-
-# Start the API server
-npm run dev
+npm run install:all
 ```
 
-The Express API will be running on `http://localhost:5000/api`.
+### 2 — Configure & Start Backend (`CE2`)
 
-### 2 — React Frontend Setup (FE)
+Create a `.env` file at the repo root (or inside `CE2/`):
+
+```env
+PORT=5000
+NODE_ENV=development
+MONGODB_URI=mongodb+srv://<user>:<password>@<cluster>.mongodb.net/modus?retryWrites=true&w=majority
+JWT_SECRET=<your_64_char_hex_secret>
+JWT_EXPIRES_IN=7d
+CLIENT_ORIGIN=http://localhost:5500
+ADMIN_SECRET=<your_admin_secret>
+FREQBLOG_API_KEY=<optional_freqblog_key>
+```
+
+Then seed and start the backend:
 
 ```bash
-# From the project root
-npm --prefix FE install
-npm run dev:frontend
+npm run seed          # Upsert 20 tracks from CE2/data/music_features.json into MongoDB
+npm test              # Run CE2 verification suites (if test_*.js scripts are present locally)
+npm run dev:backend   # Start Express API with nodemon on http://localhost:5000
 ```
 
-Open `http://localhost:5500`. In development the app talks to `http://localhost:5000`; set `VITE_API_BASE` (see `FE/.env.example`) to point it somewhere else.
-
-To run the original vanilla frontend instead (CE1, no install needed — it just needs the CE2 API running):
+### 3 — Start React Frontend (`FE`)
 
 ```bash
-npm run dev:ce1     # = node CE1/serve.cjs, http://localhost:5500
+npm run dev:frontend  # Vite dev server on http://localhost:5500
 ```
 
-Use one frontend at a time; both default to port 5500.
+By default, `FE/src/api/client.js` connects to the deployed API (`https://modus-ygx3.vercel.app`) in both dev and prod. To develop against your local `CE2` backend instead, copy `FE/.env.example` to `FE/.env` and uncomment:
 
-Root convenience scripts (run from the project root):
+```env
+VITE_API_BASE=http://localhost:5000
+```
+
+To run the original vanilla `CE1` frontend instead (also on port `5500`, use one frontend at a time):
+
+```bash
+npm run dev:ce1       # node CE1/serve.cjs -> http://localhost:5500
+```
+
+### Root Convenience Scripts
 
 | Command | What it does |
 |---|---|
-| `npm run install:all` | Install CE2 and FE dependencies |
-| `npm run dev:backend` / `npm start` | Run the CE2 API (nodemon / node) |
+| `npm run install:all` | Install dependencies for both `CE2` and `FE` |
+| `npm run dev:backend` / `npm run dev` | Run `CE2` Express API with `nodemon` |
+| `npm start` | Run `CE2` Express API with `node` |
 | `npm run seed` | Seed MongoDB from `CE2/data/music_features.json` |
-| `npm test` | Run the CE2 test suites |
+| `npm run dev:frontend` | Start `FE` Vite dev server (`http://localhost:5500`) |
+| `npm run build:frontend` | Build `FE` production bundle into `FE/dist` |
+| `npm run test:frontend` | Run `FE` Vitest unit tests (`npm --prefix FE test`) |
+| `npm --prefix FE run lint` | Lint `FE` source files |
+| `npm run dev:ce1` | Serve `CE1` static pages (`http://localhost:5500`) |
 
-Other frontend commands (from the project root):
+### Deployment (Vercel)
 
-| Command | What it does |
-|---|---|
-| `npm run build:frontend` | Production build into `FE/dist` |
-| `npm run test:frontend` | Run the Vitest unit tests |
-| `npm --prefix FE run lint` | Lint the front end |
-
-### 3 — Sign Up & Explore
-
-1. Click **Get Started** on the landing page → create an account on `/signup`.
-2. Browse your library → click **Create Starter Playlist** to populate it with catalog songs.
-3. Click a playlist card to view full track details and computed mood scores.
-4. Hit **Re-Sequence** to choose an emotional preset and generate a Camelot-wheel harmonic sequence.
-5. Export your generated sequence back to your library with a custom name.
-6. Hit **Play** to launch the Now Playing player with transport controls and queue management.
-
-### Deployment
-
-The root `vercel.json` builds `FE/` (`npm --prefix FE run build`), serves `FE/dist`, routes `/api/*` to the serverless function in `CE2/api/`, and falls back to `index.html` for every other path so deep links work. `FE/vercel.json` does the same fallback if the front end is deployed on its own (project root `FE/`).
+- **Unified deploy (repo root [`vercel.json`](vercel.json))**: Installs `CE2` & `FE`, builds `FE/` to `FE/dist`, routes `/api` and `/api/*` to the serverless wrapper `CE2/api/index.js`, and rewrites all other routes to `/index.html` for React Router.
+- **Standalone deployments**: Dedicated configs are provided in `FE/vercel.json`, `CE2/vercel.json`, and `CE1/vercel.json`.
 
 ---
 
