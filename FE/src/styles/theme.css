@@ -1,0 +1,96 @@
+/*
+ * Design tokens for the "Wine & Sand" theme: a warm light-sand paper surface
+ * with deep wine-red ink, like a pressed vinyl sleeve or a printed score.
+ *
+ * This is the ONLY place colours are defined. Each colour is stored as an RGB
+ * channel triplet (`--c-*`) so Tailwind can apply opacity (`bg-primary/60`), and
+ * is exposed as a ready-to-use colour (`--color-*`) for plain CSS.
+ *
+ * Token names are role-based (surface, primary, on-surface...), so switching
+ * palette means editing the triplets in this file and nothing else.
+ */
+
+/*
+ * Fonts are self-hosted from npm (imported in main.jsx): Inter Variable for body
+ * text and Fraunces Variable, a warm, readable serif, for headings.
+ */
+
+:root {
+  color-scheme: light;
+
+  /* ── Surfaces (sand; cards sit one step lighter than the page, like paper) ── */
+  --c-background: 244 234 216; /* #f4ead8  page */
+  --c-surface-container-lowest: 255 252 246; /* #fffcf6  brightest: inputs, raised paper */
+  --c-surface-container-low: 248 240 225; /* #f8f0e1 */
+  --c-surface: 246 237 221; /* #f6eddd  bars (navbar, footer) */
+  --c-surface-container: 250 244 233; /* #faf4e9  cards */
+  --c-surface-container-high: 238 227 207; /* #eee3cf  hover / selected fill */
+  --c-surface-container-highest: 229 215 190; /* #e5d7be  pressed / tracks */
+
+  /* ── Borders ──────────────────────────────────────────────────────────── */
+  --c-outline-variant: 217 201 174; /* #d9c9ae  default 1px separator */
+  --c-outline: 168 142 112; /* #a88e70  stronger / hover border */
+
+  /* ── Text (wine-tinted near-black) ────────────────────────────────────── */
+  --c-on-surface: 43 18 24; /* #2b1218  primary text */
+  --c-on-surface-variant: 97 68 68; /* #614444  secondary text */
+  --c-secondary: 122 93 86; /* #7a5d56  muted text, placeholders, icons */
+
+  /* ── Accent: wine red (interactive and functional only) ───────────────── */
+  --c-primary: 114 28 46; /* #721c2e */
+  --c-primary-container: 92 21 36; /* #5c1524  deep wine fills */
+  --c-on-primary: 252 244 230; /* #fcf4e6  text on a primary fill */
+  --c-on-primary-container: 247 226 214; /* #f7e2d6 */
+  --c-tertiary: 146 40 62; /* #92283e  hover: a touch brighter wine */
+  --c-tertiary-container: 226 186 178; /* #e2bab2  soft rose tint */
+  --c-secondary-container: 229 215 190; /* #e5d7be */
+
+  /* ── Errors and destructive actions (a clearer, brighter red than the wine) ── */
+  --c-error: 200 36 36; /* #c82424 */
+  --c-on-error: 255 255 255;
+  --c-error-container: 251 226 220; /* #fbe2dc */
+  --c-on-error-container: 122 18 18; /* #7a1212 */
+
+  /* ── Ready-to-use colours for plain CSS ───────────────────────────────── */
+  --color-background: rgb(var(--c-background));
+  --color-surface-container-lowest: rgb(var(--c-surface-container-lowest));
+  --color-surface-container-low: rgb(var(--c-surface-container-low));
+  --color-surface: rgb(var(--c-surface));
+  --color-surface-container: rgb(var(--c-surface-container));
+  --color-surface-container-high: rgb(var(--c-surface-container-high));
+  --color-surface-container-highest: rgb(var(--c-surface-container-highest));
+  --color-outline-variant: rgb(var(--c-outline-variant));
+  --color-outline: rgb(var(--c-outline));
+  --color-on-surface: rgb(var(--c-on-surface));
+  --color-on-surface-variant: rgb(var(--c-on-surface-variant));
+  --color-secondary: rgb(var(--c-secondary));
+  --color-primary: rgb(var(--c-primary));
+  --color-primary-container: rgb(var(--c-primary-container));
+  --color-on-primary: rgb(var(--c-on-primary));
+  --color-on-primary-container: rgb(var(--c-on-primary-container));
+  --color-tertiary: rgb(var(--c-tertiary));
+  --color-tertiary-container: rgb(var(--c-tertiary-container));
+  --color-secondary-container: rgb(var(--c-secondary-container));
+  --color-error: rgb(var(--c-error));
+  --color-on-error: rgb(var(--c-on-error));
+  --color-error-container: rgb(var(--c-error-container));
+  --color-on-error-container: rgb(var(--c-on-error-container));
+
+  /* ── Typography: Fraunces headings, Inter body, Geist Mono labels ── */
+  --font-sans: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Fraunces Variable', 'Fraunces', 'Iowan Old Style', Georgia, serif;
+  --font-mono: 'Geist Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  --tracking-heading: -0.015em;
+
+  /* ── Radii ────────────────────────────────────────────────────────────── */
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.5rem; /* cards, inputs, buttons */
+  --radius-xl: 0.75rem;
+
+  /* ── Effects: soft wine-tinted shadows (names kept from the previous theme) ── */
+  --shadow-emerald-subtle: 0 1px 2px 0 rgb(var(--c-primary) / 0.28);
+  --shadow-emerald-glow: 0 8px 22px -8px rgb(var(--c-primary) / 0.45);
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+}

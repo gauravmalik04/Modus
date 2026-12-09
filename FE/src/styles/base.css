@@ -1,0 +1,67 @@
+/*
+ * Global base styles, loaded once for the whole app after theme.css. Tailwind's
+ * preflight (see tailwind.css) handles the reset; this file sets the sand page
+ * defaults, the focus ring and motion preferences.
+ */
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+html {
+  background: var(--color-background); /* no light flash on overscroll */
+}
+
+body {
+  font-family: var(--font-sans);
+  background: var(--color-background);
+  color: var(--color-on-surface);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+/* Keyboard focus: 2px accent ring with a 2px offset, on every control. */
+:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-primary);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* Thin scrollbars to match the surfaces. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--c-outline)) transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Entrance for floating UI (the mini player). */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-rise {
+  animation: rise-in 180ms ease-out;
+}
