@@ -8,17 +8,18 @@
  *   - Base URL can be set with VITE_API_BASE.
  */
 
+// Deployed Modus API (CE2 on Vercel).
+export const DEFAULT_API_BASE = 'https://modus-ygx3.vercel.app';
+
 function resolveApiBase() {
+    // Override with VITE_API_BASE (e.g. http://localhost:5000 to use a local CE2).
     const fromEnv = import.meta.env.VITE_API_BASE;
     if (fromEnv) return fromEnv.replace(/\/+$/, '');
-
-    if (import.meta.env.DEV) return 'http://localhost:5000';
 
     // Unified deploy: frontend and API share a domain, use relative paths.
     if (window.location.hostname.includes('modus-ygx3')) return '';
 
-    // Cross-domain frontend deployment (e.g. modus-pearl.vercel.app).
-    return 'https://modus-ygx3.vercel.app';
+    return DEFAULT_API_BASE;
 }
 
 export const API_BASE = resolveApiBase();
