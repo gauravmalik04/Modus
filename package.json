@@ -1,25 +1,18 @@
 {
   "name": "modus",
   "version": "1.0.0",
-  "description": "Modus music application",
-  "main": "backend/server.js",
+  "description": "Modus music application — CE1 (vanilla JS), CE2 (Express backend), FE (React frontend)",
+  "private": true,
   "scripts": {
-    "start": "node backend/server.js",
-    "dev": "npm --prefix backend run dev",
-    "test": "npm --prefix backend test",
-    "seed": "npm --prefix backend run seed",
-    "extract": "node -e \"import('./feature_extraction.js')\""
-  },
-  "dependencies": {
-    "bcryptjs": "^3.0.3",
-    "cors": "^2.8.6",
-    "dotenv": "^18.0.9",
-    "express": "^5.3.0",
-    "express-rate-limit": "^8.7.1",
-    "express-validator": "^7.3.2",
-    "helmet": "^8.3.0",
-    "jsonwebtoken": "^9.0.3",
-    "mongoose": "^9.11.4",
-    "morgan": "^1.12.1"
+    "install:all": "npm --prefix CE2 install && npm --prefix FE install",
+    "start": "npm --prefix CE2 start",
+    "dev": "npm --prefix CE2 run dev",
+    "dev:backend": "npm --prefix CE2 run dev",
+    "dev:frontend": "npm --prefix FE run dev",
+    "dev:ce1": "node CE1/serve.cjs",
+    "build:frontend": "npm --prefix FE run build",
+    "test": "npm --prefix CE2 test",
+    "test:frontend": "npm --prefix FE test",
+    "seed": "npm --prefix CE2 run seed"
   }
 }

@@ -2,6 +2,10 @@
 
 > **Mood-based music playlist generator** — *"Sequence Your Soul"*
 
+> **Repository layout (December 2026):** the project is now organised as three folders — **`CE1/`** (this document's original vanilla HTML/CSS/JS frontend), **`CE2/`** (the Express + MongoDB backend, MVC; formerly `backend/`, seed data in `CE2/data/music_features.json`) and **`FE/`** (the React conversion of CE1; formerly `frontend/`). Path mapping for the historical sections below: `frontend/*` → `CE1/*`, `pipeline/*` → `CE2/pipeline/*` (and `CE1/pipeline/` for the browser-side sequencer), `data/music_features.json` → `CE2/data/music_features.json`. `feature_extraction.js`, `json-server` and the `npm run extract` / `npm run serve` scripts no longer exist.
+
+> **Note (December 2026):** the front end has since been migrated to a React single-page app (Vite, React Router, JavaScript only) and the app now uses the Express + MongoDB backend. The sections below that describe the vanilla HTML pages (`landing.html`, `library.html`, ...), `js/` modules, `localStorage` accounts and `json-server` are **historical**. For the current structure, routes and setup see [README.md](README.md).
+
 ---
 
 ## Table of Contents
@@ -885,28 +889,40 @@ Since `0.745 > 0.57` (threshold), this song **qualifies** for the Romantic playl
 
 ### Technologies Used
 
-| Category | Technology | Purpose |
+| Layer | Technology | Purpose |
 |---|---|---|
-| Runtime | Node.js (ESM) | Pipeline execution (`feature_extraction.js`) |
-| HTTP | Native `fetch` API | FreqBlog API calls (Node) + data loading (Browser) |
-| Config | `dotenv` | Loads `FREQBLOG_API_KEY` from `.env` |
-| Mock Server | `json-server` | Serves `music_features.json` as REST API on port 3001 |
-| Front-End | Vanilla HTML + CSS + JS | All pages — no framework |
-| Fonts | Google Fonts (Space Grotesk, Inter) | Typography |
-| Icons | Material Symbols Outlined | UI icons across all pages |
-| Auth Persistence | `localStorage` + `sessionStorage` | User accounts + session management |
+| CE1 | Vanilla HTML + CSS + JS (ES modules) | Original frontend; served by `CE1/serve.cjs` on port 5500 |
+| CE2 | Node.js, Express 5, Mongoose (MongoDB), JWT, bcryptjs, helmet, express-validator | REST API in MVC structure |
+| FE | React 18, Vite, React Router, Tailwind CSS, GSAP, Vitest | React conversion of CE1 |
+| Hosting | Vercel | Root `vercel.json` builds `FE/` and routes `/api/*` to `CE2/api/index.js` |
+| Fonts / Icons | Fraunces, Inter (FE); Google Fonts, Material Symbols (CE1) | Typography and UI icons |
 
-### NPM Scripts
+### NPM Scripts (run from the project root)
 
 | Command | What it does |
 |---|---|
-| `npm run extract` | Runs `feature_extraction.js` — fetches audio features and populates `data/music_features.json` |
-| `npm run serve` | Starts json-server on port 3001 — serves `data/music_features.json` as `GET /songs` |
+| `npm run install:all` | Installs CE2 and FE dependencies |
+| `npm run dev:backend` (`npm run dev`) | CE2 API with nodemon on port 5000 |
+| `npm start` | CE2 API with node |
+| `npm run seed` | Seeds MongoDB from `CE2/data/music_features.json` |
+| `npm test` | Runs the CE2 test suites |
+| `npm run dev:frontend` | FE (React/Vite) dev server on port 5500 |
+| `npm run build:frontend` / `npm run test:frontend` | FE production build / Vitest |
+| `npm run dev:ce1` | CE1 static dev server on port 5500 |
 
-### Environment Variables (`.env`)
+### Environment Variables (`.env` in the repo root or `CE2/`)
 
 | Variable | Purpose |
 |---|---|
+| `MONGODB_URI` | MongoDB connection string |
+| `JWT_SECRET`, `JWT_EXPIRES_IN` | JWT signing and expiry |
+| `CLIENT_ORIGIN` | Allowed CORS origin (default `http://localhost:5500`) |
+| `ADMIN_SECRET` | `X-Admin-Secret` header for `/api/admin/*` |
+| `FREQBLOG_API_KEY` | FreqBlog audio-features key (only for re-extracting song data) |
+| `PORT`, `NODE_ENV` | Server port (5000) and mode |
+| `VITE_API_BASE` (`FE/.env`) | Optional API base URL override for the React app |
+
+---|---|
 | `FREQBLOG_API_KEY` | API key for the FreqBlog audio features service (required for `npm run extract`) |
 
 ---

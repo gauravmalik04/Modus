@@ -1,26 +1,24 @@
 {
-    "cleanUrls": true,
+    "installCommand": "npm --prefix CE2 install && npm --prefix FE install",
+    "buildCommand": "npm --prefix FE run build",
+    "outputDirectory": "FE/dist",
     "functions": {
-        "backend/api/index.js": {
+        "CE2/api/index.js": {
             "maxDuration": 30
         }
     },
     "rewrites": [
         {
             "source": "/api",
-            "destination": "/backend/api/index.js"
+            "destination": "/CE2/api/index.js"
         },
         {
             "source": "/api/(.*)",
-            "destination": "/backend/api/index.js"
+            "destination": "/CE2/api/index.js"
         },
         {
-            "source": "/",
-            "destination": "/frontend/index.html"
-        },
-        {
-            "source": "/((?!api/|backend/).*)",
-            "destination": "/frontend/$1"
+            "source": "/((?!api/|CE2/).*)",
+            "destination": "/index.html"
         }
     ]
 }
